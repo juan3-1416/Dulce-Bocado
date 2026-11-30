@@ -157,18 +157,15 @@ class PasarelaLibelulaService
     }
 
     /**
-     * Registra una deuda en Libélula y obtiene la URL del QR y la pasarela.
+     * Valida que la pasarela tenga AppKey, endpoint y una URL pública de callback
+     * (configurada vía LIBELULA_CALLBACK_URL o detectada del túnel Cloudflare).
+     *
+     * @return array{app_key: string, url: string, callback_url: string, timeout: int}
      */
-    public function registrarDeuda(
-        string $identificador,
-        float $monto,
-        string $nombreCliente,
-        ?string $descripcion = null,
-        ?string $emailCliente = null
-    ): array {
+    public function validarConfiguracionRegistro(): array
+    {
         $appKey = config('libelula.app_key');
         $url = config('libelula.registrar_deuda_url');
-        $callbackUrl = config('libelula.callback_url');
         $timeout = (int) config('libelula.timeout', 30);
 
         if (!$appKey || !is_string($appKey)) {
@@ -186,6 +183,80 @@ class PasarelaLibelulaService
                 'La URL de la pasarela Libélula no está configurada.'
             );
         }
+
+        return [
+            'app_key' => $appKey,
+            'url' => $url,
+            'callback_url' => $this->resolverCallbackUrl(),
+            'timeout' => $timeout,
+        ];
+    }
+
+    /**
+     * Obtiene la URL de callback para Libélula desde LIBELULA_CALLBACK_URL
+     * o consultando el Quick Tunnel de cloudflared si no fue fijada.
+     */
+    public function resolverCallbackUrl(): string
+    {
+        $callbackUrl = trim((string) config('libelula.callback_url', ''));
+
+        if ($callbackUrl !== '') {
+            return $callbackUrl;
+        }
+
+        $metricsUrl = trim((string) config('libelula.cloudflared_metrics_url', ''));
+
+        if ($metricsUrl !== '') {
+            try {
+                $response = Http::acceptJson()
+                    ->connectTimeout(2)
+                    ->timeout(3)
+                    ->get($metricsUrl);
+
+                if ($response->successful()) {
+                    $hostname = trim((string) $response->json('hostname', ''));
+
+                    if ($hostname !== '') {
+                        $hostLimpio = rtrim(
+                            (string) preg_replace('#^https?://#i', '', $hostname),
+                            '/'
+                        );
+
+                        if ($hostLimpio !== '') {
+                            return 'https://' . $hostLimpio . '/api/pagos/qr/callback';
+                        }
+                    }
+                }
+            } catch (\Throwable $e) {
+                Log::warning('No se pudo consultar el túnel Cloudflare para resolver LIBELULA_CALLBACK_URL.', [
+                    'metrics_url' => $metricsUrl,
+                    'error' => $e->getMessage(),
+                ]);
+            }
+        }
+
+        throw new PagoException(
+            503,
+            'PASARELA_NO_CONFIGURADA',
+            'La URL pública de callback (LIBELULA_CALLBACK_URL o túnel Cloudflare) no está configurada o aún no está lista.'
+        );
+    }
+
+    /**
+     * Registra una deuda en Libélula y obtiene la URL del QR y la pasarela.
+     */
+    public function registrarDeuda(
+        string $identificador,
+        float $monto,
+        string $nombreCliente,
+        ?string $descripcion = null,
+        ?string $emailCliente = null
+    ): array {
+        $config = $this->validarConfiguracionRegistro();
+        $appKey = $config['app_key'];
+        $url = $config['url'];
+        $callbackUrl = $config['callback_url'];
+        $timeout = $config['timeout'];
 
         $montoDecimal = round($monto, 2);
 

@@ -40,7 +40,7 @@ return [
             'CUSTOMER_SERVICE_URL',
             'http://customer-service:8000'
         ),
-        'key' => env('INTERNAL_SERVICE_KEY'),
+        'key' => env('CUSTOMER_SERVICE_KEY', env('INTERNAL_SERVICE_KEY')),
         'timeout' => (int) env(
             'CUSTOMER_TIMEOUT',
             3

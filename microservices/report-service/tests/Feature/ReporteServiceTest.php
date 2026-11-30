@@ -71,7 +71,7 @@ class ReporteServiceTest extends TestCase
             $reporteMock,
             $correos,
             1,
-            'idemp-test-123'
+            'idemp-test-' . uniqid()
         );
 
         $this->assertTrue($resultado['envio']);

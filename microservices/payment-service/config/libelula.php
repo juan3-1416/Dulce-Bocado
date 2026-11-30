@@ -10,6 +10,11 @@ return [
 
     'callback_url' => env('LIBELULA_CALLBACK_URL'),
 
+    'cloudflared_metrics_url' => env(
+        'CLOUDFLARE_TUNNEL_METRICS_URL',
+        'http://cloudflared:20241/quicktunnel'
+    ),
+
     'consultar_pagos_url' => env(
         'LIBELULA_CONSULTAR_PAGOS_URL',
         'https://api.libelula.bo/rest/deuda/consultar_pagos'

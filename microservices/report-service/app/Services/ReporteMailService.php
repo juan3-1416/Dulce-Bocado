@@ -39,7 +39,7 @@ class ReporteMailService
                     'tipo' => $tipo,
                     'correos' => $previo->destinatarios,
                     'archivo' => basename($previo->archivo_pdf ?? ''),
-                    'ruta_guardada' => $previo->archivo_pdf,
+                    'ruta_guardada' => $previo->ruta_guardada ?? $previo->archivo_pdf,
                     'id_envio' => $previo->id_envio,
                 ];
             }

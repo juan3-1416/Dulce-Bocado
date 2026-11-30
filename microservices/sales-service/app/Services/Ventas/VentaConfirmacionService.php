@@ -41,8 +41,9 @@ class VentaConfirmacionService
             !is_string($key) ||
             $key === ''
         ) {
-            return $this->marcarIncierta(
+            return $this->marcarRechazadaError(
                 $intento,
+                503,
                 'INVENTORY_NO_CONFIGURADO',
                 'Inventory no está configurado.'
             );
@@ -332,7 +333,13 @@ class VentaConfirmacionService
                 ->first();
 
             if ($intento) {
-                if ($intento->estado === 'RECHAZADA') {
+                if (
+                    $intento->estado === 'RECHAZADA' ||
+                    (
+                        $intento->estado === 'INCIERTA' &&
+                        $intento->codigo_resultado === 'INVENTORY_NO_CONFIGURADO'
+                    )
+                ) {
                     $intento->update([
                         'operacion_id' => (string) Str::uuid(),
                         'clave' => $clave,
@@ -340,6 +347,26 @@ class VentaConfirmacionService
                         'id_usuario' => $actor,
                         'estado' => 'PENDIENTE',
                         'items_snapshot' => $items,
+                        'codigo_http' => null,
+                        'codigo_resultado' => null,
+                        'respuesta_snapshot' => null,
+                        'rechazado_at' => null,
+                    ]);
+
+                    return $intento->fresh();
+                }
+
+                // Si la confirmación previa quedó INCIERTA (p. ej. caída de red y el usuario recargó la vista),
+                // permitimos reintentar con nueva Idempotency-Key conservando el mismo operacion_id
+                // cuando se trata del mismo actor y los mismos ítems.
+                if (
+                    $intento->estado === 'INCIERTA' &&
+                    $intento->hash_solicitud === $hash &&
+                    (int) $intento->id_usuario === $actor
+                ) {
+                    $intento->update([
+                        'clave' => $clave,
+                        'estado' => 'PENDIENTE',
                         'codigo_http' => null,
                         'codigo_resultado' => null,
                         'respuesta_snapshot' => null,
@@ -703,6 +730,47 @@ class VentaConfirmacionService
 
         return [
             'status' => $respuesta->status(),
+            'body' => $body,
+        ];
+    }
+
+    private function marcarRechazadaError(
+        VentaConfirmacion $intento,
+        int $codigoHttp,
+        string $codigo,
+        string $mensaje
+    ): array {
+        $body = [
+            'error' => [
+                'code' => $codigo,
+                'message' => $mensaje,
+                'details' => [
+                    'operacion_id' => $intento->operacion_id,
+                ],
+            ],
+        ];
+
+        DB::transaction(function () use (
+            $intento,
+            $codigoHttp,
+            $codigo,
+            $body
+        ) {
+            VentaConfirmacion::query()
+                ->whereKey($intento->getKey())
+                ->lockForUpdate()
+                ->firstOrFail()
+                ->update([
+                    'estado' => 'RECHAZADA',
+                    'codigo_http' => $codigoHttp,
+                    'codigo_resultado' => $codigo,
+                    'respuesta_snapshot' => $body,
+                    'rechazado_at' => now(),
+                ]);
+        });
+
+        return [
+            'status' => $codigoHttp,
             'body' => $body,
         ];
     }

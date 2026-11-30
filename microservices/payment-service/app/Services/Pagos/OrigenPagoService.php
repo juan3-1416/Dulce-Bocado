@@ -233,7 +233,10 @@ class OrigenPagoService
         $ciNitCliente = null;
 
         if ($clienteId !== null && $clienteId > 0) {
-            $datosCliente = $this->obtenerCliente($clienteId, $token);
+            $actorId = isset($origen['id_usuario']) && (int) $origen['id_usuario'] > 0
+                ? (int) $origen['id_usuario']
+                : 1;
+            $datosCliente = $this->obtenerCliente($clienteId, $token, $actorId);
             $nombreCliente = $datosCliente['nombre'];
             $ciNitCliente = $datosCliente['ci_nit'];
         } elseif ($nombreOcasional !== '') {
@@ -295,7 +298,7 @@ class OrigenPagoService
         ];
     }
 
-    private function obtenerCliente(int $clienteId, string $token): array
+    private function obtenerCliente(int $clienteId, string $token, int $actorId = 1): array
     {
         $url = config('integrations.customer.url');
         $clave = config('integrations.customer.key');
@@ -320,12 +323,18 @@ class OrigenPagoService
                 ->connectTimeout(1)
                 ->acceptJson();
 
-            if (is_string($clave) && $clave !== '') {
+            if ($token !== '') {
+                $req = $req->withToken($token);
+            } elseif (is_string($clave) && $clave !== '') {
                 $req = $req->withHeaders([
                     'X-Internal-Service-Key' => $clave,
+                    'X-Actor-User-Id' => (string) $actorId,
                 ]);
             } else {
-                $req = $req->withToken($token);
+                return [
+                    'nombre' => 'Cliente #' . $clienteId,
+                    'ci_nit' => null,
+                ];
             }
 
             $respuesta = $req->get(

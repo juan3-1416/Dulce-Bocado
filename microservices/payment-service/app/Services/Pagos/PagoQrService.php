@@ -26,6 +26,8 @@ class PagoQrService
         $tipo = strtoupper((string) $datos['origen_tipo']);
         $origenId = (int) $datos['origen_id'];
 
+        $this->libelula->validarConfiguracionRegistro();
+
         $reserva = DB::transaction(function () use (
             $datos,
             $actorId,

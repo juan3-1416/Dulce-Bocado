@@ -3,12 +3,42 @@ import { formatearCantidad } from '../../utils/formatters'
 import { confirmarVenta, generarIdempotencyKey, obtenerVenta } from '../../services/ventaService'
 import { consultarStockMostrador } from '../../services/inventarioConsultaService'
 
+const storageKeyConfirmacion = (idVenta) => `dulce_vconf_${idVenta}`
+
+const obtenerOCrearClaveConfirmacion = (idVenta) => {
+  try {
+    const guardada = sessionStorage.getItem(storageKeyConfirmacion(idVenta))
+    if (guardada && /^[A-Za-z0-9_-]{16,128}$/.test(guardada)) {
+      return guardada
+    }
+  } catch {
+    // sessionStorage no disponible
+  }
+
+  const nueva = generarIdempotencyKey('vconf')
+  try {
+    sessionStorage.setItem(storageKeyConfirmacion(idVenta), nueva)
+  } catch {
+    // Ignorar fallo de cuota/acceso
+  }
+  return nueva
+}
+
+const limpiarClaveConfirmacion = (idVenta) => {
+  try {
+    sessionStorage.removeItem(storageKeyConfirmacion(idVenta))
+  } catch {
+    // Ignorar fallo de acceso
+  }
+}
+
 export default function ConfirmarVentaModal({
   abierto,
   venta,
   onCerrar,
   onConfirmado,
   tienePermisoInventario = false,
+  autoConfirmar = false,
 }) {
   const [detallesVenta, setDetallesVenta] = useState([])
   const [cargandoDetalles, setCargandoDetalles] = useState(false)
@@ -19,6 +49,7 @@ export default function ConfirmarVentaModal({
   const [errorConfirmacion, setErrorConfirmacion] = useState('')
   const [codigoError, setCodigoError] = useState('')
   const intentoConfirmar = useRef(null)
+  const autoConfirmadoRef = useRef(false)
   const dialogoRef = useRef(null)
 
   useEffect(() => {
@@ -82,22 +113,24 @@ export default function ConfirmarVentaModal({
   }, [venta, tienePermisoInventario])
 
   useEffect(() => {
-    if (!abierto || !venta) return undefined
+    if (!abierto || !venta) {
+      autoConfirmadoRef.current = false
+      return undefined
+    }
 
-    // Generar clave idempotente si no existe para esta venta
+    // Generar o recuperar clave idempotente para esta venta
     if (intentoConfirmar.current?.idVenta !== venta.id_venta) {
       intentoConfirmar.current = {
         idVenta: venta.id_venta,
-        clave: generarIdempotencyKey('vconf'),
+        clave: obtenerOCrearClaveConfirmacion(venta.id_venta),
       }
+      autoConfirmadoRef.current = false
     }
 
     const controller = new AbortController()
     void cargarDetallesYStock(controller.signal)
     return () => controller.abort()
   }, [abierto, venta, cargarDetallesYStock])
-
-  if (!abierto || !venta) return null
 
   // Verificar si hay algún artículo con stock insuficiente conocido
   const articulosConStock = detallesVenta.map((detalle) => {
@@ -120,13 +153,13 @@ export default function ConfirmarVentaModal({
     (item) => item.tieneDatoStock && item.suficiente === false,
   )
 
-  const ejecutarConfirmacion = async () => {
-    if (confirmando) return
+  const ejecutarConfirmacion = useCallback(async () => {
+    if (confirmando || !venta) return
 
     if (!intentoConfirmar.current?.clave) {
       intentoConfirmar.current = {
         idVenta: venta.id_venta,
-        clave: generarIdempotencyKey('vconf'),
+        clave: obtenerOCrearClaveConfirmacion(venta.id_venta),
       }
     }
 
@@ -154,11 +187,17 @@ export default function ConfirmarVentaModal({
         `Venta #${venta.id_venta} confirmada correctamente.`
 
       intentoConfirmar.current = null
+      limpiarClaveConfirmacion(venta.id_venta)
       onConfirmado(mensajeExito, respuesta.venta)
       onCerrar()
     } catch (err) {
       const code = err.data?.error?.code || (err.status === 409 ? 'CONFLICTO' : '')
       setCodigoError(code)
+
+      if (['STOCK_INSUFICIENTE', 'VENTA_NO_CONFIRMABLE', 'INVENTORY_RECHAZO'].includes(code)) {
+        intentoConfirmar.current = null
+        limpiarClaveConfirmacion(venta.id_venta)
+      }
 
       if (code === 'VENTA_SIN_PAGO') {
         setErrorConfirmacion(
@@ -212,7 +251,38 @@ export default function ConfirmarVentaModal({
     } finally {
       setConfirmando(false)
     }
-  }
+  }, [confirmando, venta, onConfirmado, onCerrar])
+
+  useEffect(() => {
+    if (
+      !abierto ||
+      !venta ||
+      !autoConfirmar ||
+      autoConfirmadoRef.current ||
+      cargandoDetalles ||
+      cargandoStock ||
+      detallesVenta.length === 0
+    ) {
+      return
+    }
+
+    autoConfirmadoRef.current = true
+
+    if (!hayArticuloInsuficiente) {
+      void ejecutarConfirmacion()
+    }
+  }, [
+    abierto,
+    venta,
+    autoConfirmar,
+    cargandoDetalles,
+    cargandoStock,
+    detallesVenta.length,
+    hayArticuloInsuficiente,
+    ejecutarConfirmacion,
+  ])
+
+  if (!abierto || !venta) return null
 
   const clienteNombre =
     venta.nombre_cliente_ocasional ||

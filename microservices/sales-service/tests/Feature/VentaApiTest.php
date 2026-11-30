@@ -530,4 +530,51 @@ class VentaApiTest extends TestCase
             ->assertJsonPath('error.code', 'TOTAL_FUERA_DE_RANGO');
         $this->assertDatabaseCount('venta', 0);
     }
+
+    public function test_recupera_confirmacion_incierta_con_nueva_clave_conservando_operacion(): void
+    {
+        $this->simularDependencias();
+
+        $id = $this->postJson(
+            '/api/ventas',
+            $this->datos(),
+            $this->clave()
+        )->assertCreated()->json('venta.id_venta');
+
+        // 1. Inventory sin configurar deja un rechazo recuperable (sin bloquear con INCIERTA).
+        $this->simularPagoVenta($id, '30.75', 1, false);
+        config()->set('services.inventory.sales_key', '');
+
+        $this->postJson(
+            '/api/ventas/'.$id.'/confirmar',
+            [],
+            $this->clave('b')
+        )->assertStatus(503)
+            ->assertJsonPath('error.code', 'INVENTORY_NO_CONFIGURADO');
+
+        // 2. Simular un intento INCIERTA previo (como caída de red) y recuperar con nueva clave.
+        $this->simularPagoVenta($id, '30.75', 1, false);
+
+        $incierta = $this->postJson(
+            '/api/ventas/'.$id.'/confirmar',
+            [],
+            $this->clave('c')
+        )->assertStatus(503)
+            ->assertJsonPath('error.code', 'INVENTORY_NO_DISPONIBLE');
+
+        $operacionId = $incierta->json('error.details.operacion_id');
+        $this->assertNotEmpty($operacionId);
+
+        // Ahora Inventory responde OK y el cliente reintenta con otra Idempotency-Key.
+        $this->simularPagoVenta($id, '30.75', 1, true);
+
+        $this->postJson(
+            '/api/ventas/'.$id.'/confirmar',
+            [],
+            $this->clave('d')
+        )->assertOk()
+            ->assertJsonPath('venta.estado', 'CONFIRMADA')
+            ->assertJsonPath('confirmacion.operacion_id', $operacionId)
+            ->assertJsonPath('confirmacion.estado', 'APLICADA');
+    }
 }

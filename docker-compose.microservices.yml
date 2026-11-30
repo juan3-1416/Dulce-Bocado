@@ -93,6 +93,17 @@ services:
     networks:
       - dulce_bocado_net
 
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    container_name: dulce_cloudflared
+    restart: unless-stopped
+    command: tunnel --no-autoupdate --url http://gateway:80 --metrics 0.0.0.0:20241
+    depends_on:
+      gateway:
+        condition: service_started
+    networks:
+      - dulce_bocado_net
+
   frontend:
     build:
       context: ./frontend
@@ -220,9 +231,11 @@ services:
       CUSTOMER_SERVICE_URL: http://customer-service:8000
       CATALOG_SERVICE_URL: http://catalog-service:8000
       INVENTORY_SERVICE_URL: http://inventory-service:8000
+      PAYMENT_SERVICE_URL: http://payment-service:8000
       INTERNAL_SERVICE_KEY: B797289C51ED543126C5E4589696648AA9FEB8FCA0305C13BE4D51D9C1126A42
       CATALOGO_SERVICE_KEY: B797289C51ED543126C5E4589696648AA9FEB8FCA0305C13BE4D51D9C1126A42
       INVENTORY_SALES_KEY: B797289C51ED543126C5E4589696648AA9FEB8FCA0305C13BE4D51D9C1126A42
+      PAYMENT_SALES_KEY: ${PAYMENT_SALES_KEY:-B797289C51ED543126C5E4589696648AA9FEB8FCA0305C13BE4D51D9C1126A42}
     volumes:
       - ./microservices/sales-service:/var/www/html
       - sales_vendor:/var/www/html/vendor
@@ -240,7 +253,7 @@ services:
     restart: unless-stopped
     working_dir: /var/www/html
     environment:
-      PAYMENT_ORDER_INTERNAL_KEY: ${PAYMENT_ORDER_INTERNAL_KEY:?Clave interna de Order requerida}
+      PAYMENT_ORDER_INTERNAL_KEY: ${PAYMENT_ORDER_INTERNAL_KEY:-B797289C51ED543126C5E4589696648AA9FEB8FCA0305C13BE4D51D9C1126A42}
       APP_NAME: "Dulce Bocado Orders"
       APP_ENV: local
       APP_DEBUG: "true"
@@ -339,7 +352,8 @@ services:
     restart: unless-stopped
     working_dir: /var/www/html
     environment:
-      PAYMENT_ORDER_INTERNAL_KEY: ${PAYMENT_ORDER_INTERNAL_KEY:?Clave interna de Order requerida}
+      PAYMENT_ORDER_INTERNAL_KEY: ${PAYMENT_ORDER_INTERNAL_KEY:-B797289C51ED543126C5E4589696648AA9FEB8FCA0305C13BE4D51D9C1126A42}
+      PAYMENT_SALES_KEY: ${PAYMENT_SALES_KEY:-B797289C51ED543126C5E4589696648AA9FEB8FCA0305C13BE4D51D9C1126A42}
       APP_NAME: "Dulce Bocado Payment"
       APP_ENV: local
       APP_DEBUG: "true"
@@ -353,7 +367,12 @@ services:
       SALES_SERVICE_URL: http://sales-service:8000
       ORDER_SERVICE_URL: http://order-service:8000
       INVENTORY_SERVICE_URL: http://inventory-service:8000
+      CUSTOMER_SERVICE_URL: http://customer-service:8000
+      CUSTOMER_SERVICE_KEY: ${CUSTOMER_SERVICE_KEY:-Kuy3JcSaH52aoW/PUfM3Mz5PcQksm0Bq19KE75nN4SA=}
       INTERNAL_SERVICE_KEY: B797289C51ED543126C5E4589696648AA9FEB8FCA0305C13BE4D51D9C1126A42
+      LIBELULA_APP_KEY: ${LIBELULA_APP_KEY:-}
+      LIBELULA_CALLBACK_URL: ${LIBELULA_CALLBACK_URL:-}
+      CLOUDFLARE_TUNNEL_METRICS_URL: http://cloudflared:20241/quicktunnel
     volumes:
       - ./microservices/payment-service:/var/www/html
       - payment_vendor:/var/www/html/vendor

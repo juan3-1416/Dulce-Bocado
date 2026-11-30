@@ -60,6 +60,7 @@ function VentasPage() {
   const [modalVentaAbierto, setModalVentaAbierto] = useState(false)
   const [ventaParaEditar, setVentaParaEditar] = useState(null)
   const [ventaParaConfirmar, setVentaParaConfirmar] = useState(null)
+  const [autoConfirmarVenta, setAutoConfirmarVenta] = useState(false)
 
   const [modalPagoAbierto, setModalPagoAbierto] = useState(false)
 
@@ -301,7 +302,7 @@ function VentasPage() {
     }
   }
 
-  const abrirModalConfirmar = async (venta) => {
+  const abrirModalConfirmar = async (venta, { autoConfirmar = false } = {}) => {
     if (!venta?.id_venta || !tienePermiso('ventas.confirmar')) {
       return false
     }
@@ -336,6 +337,7 @@ function VentasPage() {
         }
       }
 
+      setAutoConfirmarVenta(autoConfirmar)
       setVentaParaConfirmar(ventaActual)
       return true
     } catch (errorPeticion) {
@@ -350,6 +352,7 @@ function VentasPage() {
   }
 
   const cerrarModalConfirmar = () => {
+    setAutoConfirmarVenta(false)
     setVentaParaConfirmar(null)
   }
 
@@ -403,7 +406,10 @@ function VentasPage() {
         if (tienePermiso('ventas.confirmar')) {
           const abierto = await abrirModalConfirmar(ventaCobrable)
 
-          if (!abierto) return
+          if (abierto) {
+            setMensaje('La venta ya tiene el pago completo registrado. Confírmela para descontar stock y emitir el recibo.')
+          }
+          return
         }
 
         setMensaje('La venta ya está pagada. No debe cobrarse nuevamente.')
@@ -467,9 +473,12 @@ function VentasPage() {
       }
 
       if (tienePermiso('ventas.confirmar')) {
-        const abierto = await abrirModalConfirmar(ventaPagada)
+        const abierto = await abrirModalConfirmar(ventaPagada, { autoConfirmar: true })
 
-        if (!abierto) return
+        if (abierto) {
+          setMensaje('Pago completo registrado. Confirmando venta y generando recibo...')
+        }
+        return
       }
 
       setMensaje('Pago completo registrado. Pendiente de confirmar la venta.')
@@ -1411,6 +1420,7 @@ function VentasPage() {
       <ConfirmarVentaModal
         abierto={Boolean(ventaParaConfirmar)}
         venta={ventaParaConfirmar}
+        autoConfirmar={autoConfirmarVenta}
         onCerrar={cerrarModalConfirmar}
         onConfirmado={async (mensajeExito, ventaConfirmada) => {
             setMensaje(mensajeExito)
