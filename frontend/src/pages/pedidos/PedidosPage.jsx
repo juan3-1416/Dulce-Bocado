@@ -454,6 +454,13 @@ function PedidosPage() {
     const iniciarEntrega = async (pedido) => {
         if (!puedeGestionarEstado || verificandoEntrega) return;
 
+        if (pedido?.estado !== 'EN_PROCESO') {
+            setError(
+                'Debe iniciar la preparacion antes de entregar el pedido.'
+            );
+            return;
+        }
+
         setError('');
         setMensajeExito('');
         setVerificandoEntrega(true);
@@ -498,6 +505,12 @@ function PedidosPage() {
     const finalizarEntrega = async (pedido) => {
         if (!pedido || !puedeGestionarEstado) {
             throw new Error('No tiene permiso para entregar el pedido.');
+        }
+
+        if (pedido.estado !== 'EN_PROCESO') {
+            throw new Error(
+                'Debe iniciar la preparacion antes de entregar el pedido.'
+            );
         }
 
         const { pagadoCompleto } =
@@ -987,13 +1000,6 @@ function PedidosPage() {
                                                                     className="min-h-10 rounded-lg border border-yellow-200 bg-yellow-50 px-3 py-2 text-sm font-semibold text-yellow-900 hover:bg-yellow-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-yellow-700"
                                                                 >
                                                                     Iniciar preparación
-                                                                </button>
-                                                                <button
-                                                                    type="button"
-                                                                    onClick={() => manejarCambioEstado(pedido, 'ENTREGADO')}
-                                                                    className="min-h-10 rounded-lg border border-green-200 bg-green-50 px-3 py-2 text-sm font-semibold text-green-900 hover:bg-green-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green-700"
-                                                                >
-                                                                    Entregar pedido
                                                                 </button>
                                                                 <button
                                                                     type="button"

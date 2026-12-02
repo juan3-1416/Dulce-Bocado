@@ -180,7 +180,6 @@ class PedidoService
             $transiciones = [
                 'PROGRAMADO' => [
                     'EN_PROCESO',
-                    'ENTREGADO',
                     'CANCELADO',
                 ],
                 'EN_PROCESO' => [
