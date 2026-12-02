@@ -39,6 +39,42 @@ class ClienteService
             );
         }
 
+        $cliente = $this->consultarCliente($idCliente, $actorId);
+
+        if (!$cliente['estado']) {
+            throw new ClienteServiceException(
+                409,
+                'CLIENTE_INACTIVO',
+                'El cliente está inactivo.'
+            );
+        }
+
+        $apellido = is_string($cliente['apellido'] ?? null)
+            ? trim($cliente['apellido'])
+            : '';
+
+        $nombreCompleto = trim(
+            trim($cliente['nombre']).' '.$apellido
+        );
+
+        return [
+            'id_cliente' => $idCliente,
+            'nombre_cliente_snapshot' => $nombreCompleto,
+            'nombre_cliente_ocasional' => null,
+        ];
+    }
+
+    public function obtenerCorreo(int $idCliente, int $actorId): ?string
+    {
+        $correo = $this->consultarCliente($idCliente, $actorId)['correo_electronico'] ?? null;
+
+        return is_string($correo) && filter_var($correo, FILTER_VALIDATE_EMAIL)
+            ? $correo
+            : null;
+    }
+
+    private function consultarCliente(int $idCliente, int $actorId): array
+    {
         $url = config('services.customer.url');
         $clave = config('services.customer.key');
 
@@ -99,26 +135,6 @@ class ClienteService
             );
         }
 
-        if (!$cliente['estado']) {
-            throw new ClienteServiceException(
-                409,
-                'CLIENTE_INACTIVO',
-                'El cliente está inactivo.'
-            );
-        }
-
-        $apellido = is_string($cliente['apellido'] ?? null)
-            ? trim($cliente['apellido'])
-            : '';
-
-        $nombreCompleto = trim(
-            trim($cliente['nombre']).' '.$apellido
-        );
-
-        return [
-            'id_cliente' => $idCliente,
-            'nombre_cliente_snapshot' => $nombreCompleto,
-            'nombre_cliente_ocasional' => null,
-        ];
+        return $cliente;
     }
 }

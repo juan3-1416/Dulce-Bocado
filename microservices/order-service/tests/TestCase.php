@@ -8,8 +8,8 @@ abstract class TestCase extends BaseTestCase
 {
     protected function setUp(): void
     {
-        // Impide que RefreshDatabase use dulce_orders del entorno de desarrollo.
-        foreach (['DB_CONNECTION' => 'sqlite', 'DB_DATABASE' => ':memory:', 'DB_URL' => ''] as $nombre => $valor) {
+        // Impide usar dulce_orders o enviar correos reales desde las pruebas.
+        foreach (['DB_CONNECTION' => 'sqlite', 'DB_DATABASE' => ':memory:', 'DB_URL' => '', 'MAIL_MAILER' => 'array'] as $nombre => $valor) {
             putenv("{$nombre}={$valor}");
             $_ENV[$nombre] = $valor;
             $_SERVER[$nombre] = $valor;

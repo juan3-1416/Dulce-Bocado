@@ -414,6 +414,20 @@ export async function actualizarPedido(
 
 /*
 |--------------------------------------------------------------------------
+| Reacciones de los observadores
+|--------------------------------------------------------------------------
+*/
+
+export async function listarReaccionesPedido(
+    id
+) {
+    return solicitarPedido(
+        `${API_URL}/${id}/reacciones`
+    )
+}
+
+/*
+|--------------------------------------------------------------------------
 | Cambiar estado
 |--------------------------------------------------------------------------
 */

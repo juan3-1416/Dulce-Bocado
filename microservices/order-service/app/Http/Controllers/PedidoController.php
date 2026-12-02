@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Requests\CambiarEstadoPedidoRequest;
 use App\Http\Requests\GuardarPedidoRequest;
 use App\Models\Pedido;
+use App\Models\PedidoReaccion;
 use App\Services\Pedidos\PedidoService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -65,6 +66,22 @@ class PedidoController extends Controller
     {
         return response()->json([
             'pedido' => $pedido->load('detalles'),
+        ]);
+    }
+
+    public function reacciones(Pedido $pedido): JsonResponse
+    {
+        return response()->json([
+            'reacciones' => PedidoReaccion::query()
+                ->where('id_pedido', $pedido->id_pedido)
+                ->orderBy('id_pedido_reaccion')
+                ->get([
+                    'observador',
+                    'estado',
+                    'mensaje',
+                    'intentos',
+                    'fecha_actualizacion',
+                ]),
         ]);
     }
 

@@ -543,6 +543,12 @@ function PedidosPage() {
             );
 
             await cargarPedidos();
+
+            if (nuevoEstado === 'EN_PROCESO') {
+                setMensajeExito(
+                    `Pedido #${id_pedido} confirmado. Revisa sus avisos y tareas en el detalle.`
+                );
+            }
         } catch (err) {
             setError(
                 err.message ||

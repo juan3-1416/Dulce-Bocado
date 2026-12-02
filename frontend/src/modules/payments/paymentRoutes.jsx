@@ -43,7 +43,7 @@ export const paymentRoutes = (
     <Route
       element={
         <ProtectedRoute
-          permiso="recibos.gestionar_recibo"
+          permiso="recibos.ver"
         />
       }
     >

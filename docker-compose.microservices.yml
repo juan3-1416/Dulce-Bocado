@@ -255,12 +255,20 @@ services:
       CATALOG_SERVICE_URL: http://catalog-service:8000
       PAYMENT_SERVICE_URL: http://payment-service:8000
       INTERNAL_SERVICE_KEY: B797289C51ED543126C5E4589696648AA9FEB8FCA0305C13BE4D51D9C1126A42
+      MAIL_MAILER: smtp
+      MAIL_HOST: mailpit
+      MAIL_PORT: 1025
+      MAIL_TIMEOUT: 5
+      MAIL_FROM_ADDRESS: "pedidos@dulcebocado.com"
+      MAIL_FROM_NAME: "Dulce Bocado"
     volumes:
       - ./microservices/order-service:/var/www/html
       - order_vendor:/var/www/html/vendor
     depends_on:
       postgres-shared:
         condition: service_healthy
+      mailpit:
+        condition: service_started
     networks:
       - dulce_bocado_net
 

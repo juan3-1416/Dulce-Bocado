@@ -29,6 +29,15 @@ Route::get(
             .':pedidos.gestionar_pedido'
     );
 
+Route::get(
+    '/pedidos/{pedido}/reacciones',
+    [PedidoController::class, 'reacciones']
+)->whereNumber('pedido')
+    ->middleware(
+        AutorizarPermisoPedidos::class
+            .':pedidos.gestionar_pedido'
+    );
+
 Route::put(
     '/pedidos/{pedido}',
     [PedidoController::class, 'update']

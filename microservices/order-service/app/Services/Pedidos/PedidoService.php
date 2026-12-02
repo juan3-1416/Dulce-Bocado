@@ -3,6 +3,8 @@
 namespace App\Services\Pedidos;
 
 use App\Models\Pedido;
+use App\Observers\Pedidos\PedidoConfirmado;
+use App\Observers\Pedidos\PedidoSubject;
 use App\Services\Catalogo\CatalogoService;
 use App\Services\Clientes\ClienteService;
 use Illuminate\Support\Facades\DB;
@@ -14,6 +16,7 @@ class PedidoService
     public function __construct(
         private readonly ClienteService $clientes,
         private readonly CatalogoService $catalogo,
+        private readonly PedidoSubject $notificador,
     ) {
     }
 
@@ -144,7 +147,7 @@ class PedidoService
             );
         }
 
-        return DB::transaction(function () use (
+        $actualizado = DB::transaction(function () use (
             $pedido,
             $datos,
             $actorId
@@ -247,6 +250,16 @@ class PedidoService
                 ->fresh()
                 ->load('detalles');
         });
+
+        // Patrón Observer: el aviso sale después de guardar el cambio.
+        // Solo PROGRAMADO -> EN_PROCESO confirma el pedido.
+        if ($actualizado->estado === 'EN_PROCESO') {
+            $this->notificador->notify(
+                PedidoConfirmado::desdePedido($actualizado, $actorId)
+            );
+        }
+
+        return $actualizado;
     }
 
     private function importeEnCentavos(mixed $valor): ?int

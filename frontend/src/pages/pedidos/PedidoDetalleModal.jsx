@@ -3,6 +3,7 @@ import { useAuth } from '../../context/AuthContext';
 import { consultarPagosOrigen } from '../../services/pagoService';
 import PagoModal from '../pagos/PagoModal';
 import ReciboDetalleModal from '../recibos/ReciboDetalleModal';
+import PedidoReacciones from './PedidoReacciones';
 
 function PedidoDetalleModal({
     isOpen,
@@ -300,6 +301,8 @@ function PedidoDetalleModal({
                                 </div>
                             </div>
                         </section>
+
+                        <PedidoReacciones idPedido={pedido.id_pedido} />
 
                         {/* Detalles */}
                         <section className="overflow-hidden rounded-xl border border-theme-border-subtle">
